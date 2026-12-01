@@ -338,3 +338,79 @@ def test_szallashely_torlese_adatbazisbol():
 
     finally:
         tesztadat_torlese("TESZT997")
+
+
+def test_szallashely_modositasa_adatbazisban():
+    tarolo = SzallashelyTarolo()
+
+    tesztadat_torlese("TESZT996")
+
+    cim = Cim(1051, "Budapest", "Teszt utca", "1")
+
+    szalloda = Szalloda(
+        "TESZT996",
+        "üzleti",
+        cim,
+        10000,
+        3,
+        True
+    )
+
+    try:
+        # Szálloda létrehozása
+        sikeres = tarolo.hozzaad(szalloda)
+        assert sikeres is True
+
+        # Új adatok megadása
+        uj_cim = Cim(6720, "Szeged", "Kossuth utca", "20")
+
+        uj_szalloda = Szalloda(
+            "TESZT996",
+            "sport",
+            uj_cim,
+            15000,
+            5,
+            False
+        )
+
+        # Módosítás
+        sikeres = tarolo.modosit("TESZT996", uj_szalloda)
+
+        assert sikeres is True
+
+        # Python-lista ellenőrzése
+        assert tarolo.keres("TESZT996").cim.varos == "Szeged"
+        assert tarolo.keres("TESZT996").alap_szobaar == 15000
+        assert tarolo.keres("TESZT996").csillagok_szama == 5
+        assert tarolo.keres("TESZT996").wellness == False
+
+        # Adatbázis ellenőrzése
+        conn = adatbazis_kapcsolat()
+        kurzor = conn.cursor()
+
+        kurzor.execute("""
+            SELECT s.varos, s.fajta, e.alap_szobaar,
+                   e.csillagok, sz.wellness
+            FROM szallashelyek s
+            JOIN epitett_szallashelyek e
+                ON s.id = e.szallashely_id
+            JOIN szallodak sz
+                ON s.id = sz.szallashely_id
+            WHERE s.azonosito = %s
+        """, ("TESZT996",))
+
+        eredmeny = kurzor.fetchone()
+
+        kurzor.close()
+        conn.close()
+
+        assert eredmeny[0] == "Szeged"
+        assert eredmeny[1] == "sport"
+        assert float(eredmeny[2]) == 15000
+        assert eredmeny[3] == 5
+        assert eredmeny[4] == False
+
+        print("Sikeres szálláshely-módosítási teszt!")
+
+    finally:
+        tesztadat_torlese("TESZT996")
