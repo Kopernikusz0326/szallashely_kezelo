@@ -1,4 +1,3 @@
-
 from szallashely_kezelo import main
 from modellek import Cim, Szalloda, Panzio, Camping
 from adatbazis import adatbazis_kapcsolat
@@ -175,25 +174,37 @@ def test_felhasznalo():
     assert felhasznalo.jelszo_ellenorzes("rosszjelszo") == False
 
 
-def test_felhasznalo_tarolo():
+def test_felhasznalo_tarolo(monkeypatch):
     felhasznalo = Felhasznalo("tesztuser", "titkos123")
-
     tarolo = FelhasznaloTarolo()
-    tarolo.hozzaad(felhasznalo)
 
+    # Ez a teszt csak a memóriabeli tárolást ellenőrzi.
+    monkeypatch.setattr(
+        tarolo,
+        "mentes_adatbazisba",
+        lambda felhasznalo: True
+    )
+
+    assert tarolo.hozzaad(felhasznalo) is True
     assert len(tarolo.felhasznalok) == 1
     assert tarolo.keres("tesztuser") == felhasznalo
 
 
-def test_bejelentkezes():
+def test_bejelentkezes(monkeypatch):
     felhasznalo = Felhasznalo("tesztuser", "titkos123")
-
     tarolo = FelhasznaloTarolo()
-    tarolo.hozzaad(felhasznalo)
 
+    # A bejelentkezési teszthez nem szükséges valódi adatbázismentés.
+    monkeypatch.setattr(
+        tarolo,
+        "mentes_adatbazisba",
+        lambda felhasznalo: True
+    )
+
+    assert tarolo.hozzaad(felhasznalo) is True
     assert tarolo.bejelentkezes("tesztuser", "titkos123") == felhasznalo
-    assert tarolo.bejelentkezes("tesztuser", "hibas") == None
-    assert tarolo.bejelentkezes("masikuser", "titkos123") == None
+    assert tarolo.bejelentkezes("tesztuser", "hibas") is None
+    assert tarolo.bejelentkezes("masikuser", "titkos123") is None
 
 
 def test_szallashely_statisztikak():
@@ -891,3 +902,113 @@ def test_ajanlat_torlese_adatbazisbol():
 
                 finally:
                     conn.close()
+
+
+def teszt_felhasznalo_adat_torlese(felhasznalonev):
+    """A teszt során létrehozott felhasználó biztonságos törlése."""
+    conn = adatbazis_kapcsolat()
+
+    if conn is None:
+        return
+
+    kurzor = None
+    try:
+        kurzor = conn.cursor()
+        kurzor.execute(
+            "DELETE FROM felhasznalok WHERE felhasznalonev = %s",
+            (felhasznalonev,)
+        )
+        conn.commit()
+    finally:
+        if kurzor is not None:
+            kurzor.close()
+        conn.close()
+
+
+def test_felhasznalo_mentese_adatbazisba():
+    nev = "teszt_db_mentes_user"
+    teszt_felhasznalo_adat_torlese(nev)
+
+    tarolo = FelhasznaloTarolo()
+    felhasznalo = Felhasznalo(nev, "titkos123", "felhasznalo")
+
+    try:
+        assert tarolo.hozzaad(felhasznalo) is True
+        assert felhasznalo.db_id is not None
+
+        conn = adatbazis_kapcsolat()
+        assert conn is not None
+        kurzor = conn.cursor()
+        try:
+            kurzor.execute(
+                "SELECT felhasznalonev, jogosultsag, jelszo_hash "
+                "FROM felhasznalok WHERE id = %s",
+                (felhasznalo.db_id,)
+            )
+            sor = kurzor.fetchone()
+
+            assert sor is not None
+            assert sor[0] == nev
+            assert sor[1] == "felhasznalo"
+            assert "$" in sor[2]
+        finally:
+            kurzor.close()
+            conn.close()
+    finally:
+        teszt_felhasznalo_adat_torlese(nev)
+
+
+def test_felhasznalok_betoltese_adatbazisbol():
+    nev = "teszt_db_betoltes_user"
+    teszt_felhasznalo_adat_torlese(nev)
+
+    tarolo = FelhasznaloTarolo()
+    felhasznalo = Felhasznalo(nev, "titkos123", "admin")
+
+    try:
+        assert tarolo.hozzaad(felhasznalo) is True
+
+        betolto_tarolo = FelhasznaloTarolo()
+        assert betolto_tarolo.betoltes_adatbazisbol() is True
+
+        betoltott = betolto_tarolo.keres(nev)
+
+        assert betoltott is not None
+        assert betoltott.db_id == felhasznalo.db_id
+        assert betoltott.jogosultsag == "admin"
+        assert betoltott.jelszo_ellenorzes("titkos123") is True
+        assert betoltott.jelszo_ellenorzes("hibas") is False
+    finally:
+        teszt_felhasznalo_adat_torlese(nev)
+
+
+def test_felhasznalo_torlese_adatbazisbol():
+    nev = "teszt_db_torles_user"
+    teszt_felhasznalo_adat_torlese(nev)
+
+    tarolo = FelhasznaloTarolo()
+    felhasznalo = Felhasznalo(nev, "titkos123")
+
+    try:
+        assert tarolo.hozzaad(felhasznalo) is True
+        assert felhasznalo.db_id is not None
+        assert tarolo.keres(nev) == felhasznalo
+
+        assert tarolo.torol(felhasznalo.db_id) is True
+        assert tarolo.keres(nev) is None
+        assert felhasznalo not in tarolo.felhasznalok
+
+        conn = adatbazis_kapcsolat()
+        assert conn is not None
+        kurzor = conn.cursor()
+        try:
+            kurzor.execute(
+                "SELECT id FROM felhasznalok WHERE felhasznalonev = %s",
+                (nev,)
+            )
+            assert kurzor.fetchone() is None
+        finally:
+            kurzor.close()
+            conn.close()
+    finally:
+        teszt_felhasznalo_adat_torlese(nev)
