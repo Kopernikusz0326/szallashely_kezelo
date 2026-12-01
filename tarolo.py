@@ -32,8 +32,43 @@ class SzallashelyTarolo(list):
     def torol(self, azonosito):
         for elem in self:
             if elem.azonosito == azonosito:
-                self.remove(elem)
-                return True
+
+                conn = adatbazis_kapcsolat()
+
+                if conn is None:
+                    return False
+
+                kurzor = None
+
+                try:
+                    kurzor = conn.cursor()
+
+                    kurzor.execute(
+                        "DELETE FROM szallashelyek WHERE id = %s",
+                        (elem.db_id,)
+                    )
+
+                    if kurzor.rowcount == 0:
+                        conn.rollback()
+                        return False
+
+                    conn.commit()
+
+                    # Törlés a Python-listából is
+                    self.remove(elem)
+
+                    return True
+
+                except psycopg2.Error as hiba:
+                    conn.rollback()
+                    print("Törlési hiba:", hiba)
+                    return False
+
+                finally:
+                    if kurzor is not None:
+                        kurzor.close()
+
+                    conn.close()
 
         return False
 
