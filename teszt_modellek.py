@@ -1,6 +1,7 @@
 from szallashely_kezelo import main
 from modellek import Cim, Szalloda, Panzio, Camping
 from adatbazis import adatbazis_kapcsolat
+from tarolo import SzallashelyTarolo
 
 def test_foprogram(capsys):
     main()
@@ -39,3 +40,18 @@ def test_adatbazis_kapcsolat():
     assert conn is not None
 
     conn.close()
+
+def test_tarolo():
+    cim = Cim(1051, "Budapest", "Váci utca", "10")
+    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+
+    tarolo = SzallashelyTarolo()
+
+    tarolo.hozzaad(szalloda)
+
+    assert len(tarolo) == 1
+    assert tarolo.keres("HOTEL001") == szalloda
+
+    tarolo.torol("HOTEL001")
+
+    assert len(tarolo) == 0
