@@ -462,3 +462,68 @@ def test_foglalas_mentese_adatbazisba():
     finally:
         kurzor.close()
         conn.close()
+
+
+def test_foglalasok_betoltese_adatbazisbol():
+    from datetime import date
+    from foglalasok import Foglalas, FoglalasTarolo
+    from adatbazis import adatbazis_kapcsolat
+
+    # Meglévő szálláshely azonosítójának lekérése
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None, "Nincs szálláshely az adatbázisban!"
+
+        szallashely_id = eredmeny[0]
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    foglalas = Foglalas(
+        szallashely_id,
+        "Betöltés Teszt",
+        "06123456789",
+        "betoltes@example.com",
+        date(2041, 6, 1),
+        date(2041, 6, 5)
+    )
+
+    tarolo = FoglalasTarolo()
+
+    assert tarolo.hozzaad(foglalas) is True
+
+    # Új tárolóba betöltjük az adatbázisban lévő foglalásokat
+    uj_tarolo = FoglalasTarolo()
+
+    assert uj_tarolo.betoltes_adatbazisbol() is True
+
+    # Ellenőrizzük, hogy megtalálható-e a tesztfoglalás
+    betoltott = None
+
+    for elem in uj_tarolo.foglalasok:
+        if elem.db_id == foglalas.db_id:
+            betoltott = elem
+            break
+
+    assert betoltott is not None
+    assert betoltott.vendeg_neve == "Betöltés Teszt"
+
+    # Tesztadat törlése az adatbázisból
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute(
+            "DELETE FROM foglalasok WHERE id = %s",
+            (foglalas.db_id,)
+        )
+        conn.commit()
+    finally:
+        kurzor.close()
+        conn.close()
