@@ -18,13 +18,11 @@ class SzallashelyTarolo(list):
             if elem.azonosito == szallashely.azonosito:
                 raise ValueError("Ez az azonosító már létezik!")
 
-        # Mentés az adatbázisba
         sikeres = self.mentes_adatbazisba(szallashely)
 
         if not sikeres:
             return False
 
-        # Hozzáadás a memóriában tárolt listához
         self.append(szallashely)
 
         return True
@@ -54,7 +52,6 @@ class SzallashelyTarolo(list):
 
                     conn.commit()
 
-                    # Törlés a Python-listából is
                     self.remove(elem)
 
                     return True
@@ -84,9 +81,30 @@ class SzallashelyTarolo(list):
             print(elem)
 
     def modosit(self, azonosito, uj_szallashely):
-        for i in range(len(self)):
-            if self[i].azonosito == azonosito:
-                self[i] = uj_szallashely
+        if not isinstance(uj_szallashely, Szallashely):
+            raise ValueError("Csak szálláshelyre lehet módosítani!")
+
+        for elem in self:
+            if elem.azonosito == azonosito:
+
+                # Az azonosító nem változhat
+                for masik in self:
+                    if masik is not elem and masik.azonosito == uj_szallashely.azonosito:
+                        raise ValueError("Ez az azonosító már létezik!")
+
+                uj_szallashely.db_id = elem.db_id
+
+                sikeres = self.modositas_adatbazisban(
+                    azonosito,
+                    uj_szallashely
+                )
+
+                if not sikeres:
+                    return False
+
+                index = self.index(elem)
+                self[index] = uj_szallashely
+
                 return True
 
         return False
@@ -176,7 +194,6 @@ class SzallashelyTarolo(list):
             else:
                 continue
 
-            # Betöltéskor nem mentünk újra az adatbázisba!
             self.append(szallashely)
 
         return True
@@ -194,7 +211,6 @@ class SzallashelyTarolo(list):
         try:
             kurzor = conn.cursor()
 
-            # Alapadatok mentése
             sql = """
                 INSERT INTO szallashelyek
                 (azonosito, fajta, iranyitoszam, varos, utca, hazszam, tipus)
@@ -214,7 +230,6 @@ class SzallashelyTarolo(list):
 
             db_id = kurzor.fetchone()[0]
 
-            # Szálloda adatainak mentése
             if isinstance(szallashely, Szalloda):
 
                 kurzor.execute("""
@@ -233,7 +248,6 @@ class SzallashelyTarolo(list):
                     VALUES (%s, %s)
                 """, (db_id, szallashely.wellness))
 
-            # Panzió adatainak mentése
             elif isinstance(szallashely, Panzio):
 
                 kurzor.execute("""
@@ -252,7 +266,6 @@ class SzallashelyTarolo(list):
                     VALUES (%s, %s)
                 """, (db_id, szallashely.reggeli))
 
-            # Camping adatainak mentése
             elif isinstance(szallashely, Camping):
 
                 kurzor.execute("""
@@ -273,6 +286,111 @@ class SzallashelyTarolo(list):
         except (psycopg2.Error, ValueError) as hiba:
             conn.rollback()
             print("Mentési hiba:", hiba)
+            return False
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
+
+    def modositas_adatbazisban(self, azonosito, uj_szallashely):
+        """Meglévő szálláshely módosítása az adatbázisban."""
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return False
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            db_id = uj_szallashely.db_id
+
+            # Alapadatok módosítása
+            kurzor.execute("""
+                UPDATE szallashelyek
+                SET fajta = %s,
+                    iranyitoszam = %s,
+                    varos = %s,
+                    utca = %s,
+                    hazszam = %s
+                WHERE id = %s AND azonosito = %s
+            """, (
+                uj_szallashely.fajta,
+                uj_szallashely.cim.iranyitoszam,
+                uj_szallashely.cim.varos,
+                uj_szallashely.cim.utca,
+                uj_szallashely.cim.hazszam,
+                db_id,
+                azonosito
+            ))
+
+            if kurzor.rowcount == 0:
+                conn.rollback()
+                return False
+
+            # Szálloda módosítása
+            if isinstance(uj_szallashely, Szalloda):
+
+                kurzor.execute("""
+                    UPDATE epitett_szallashelyek
+                    SET alap_szobaar = %s,
+                        csillagok = %s
+                    WHERE szallashely_id = %s
+                """, (
+                    uj_szallashely.alap_szobaar,
+                    uj_szallashely.csillagok_szama,
+                    db_id
+                ))
+
+                kurzor.execute("""
+                    UPDATE szallodak
+                    SET wellness = %s
+                    WHERE szallashely_id = %s
+                """, (uj_szallashely.wellness, db_id))
+
+            # Panzió módosítása
+            elif isinstance(uj_szallashely, Panzio):
+
+                kurzor.execute("""
+                    UPDATE epitett_szallashelyek
+                    SET alap_szobaar = %s,
+                        csillagok = %s
+                    WHERE szallashely_id = %s
+                """, (
+                    uj_szallashely.alap_szobaar,
+                    uj_szallashely.csillagok_szama,
+                    db_id
+                ))
+
+                kurzor.execute("""
+                    UPDATE panzio
+                    SET reggeli = %s
+                    WHERE szallashely_id = %s
+                """, (uj_szallashely.reggeli, db_id))
+
+            # Camping módosítása
+            elif isinstance(uj_szallashely, Camping):
+
+                kurzor.execute("""
+                    UPDATE campingek
+                    SET vizparti = %s
+                    WHERE szallashely_id = %s
+                """, (uj_szallashely.vizparti, db_id))
+
+            else:
+                raise ValueError("Ismeretlen szálláshelytípus!")
+
+            conn.commit()
+
+            return True
+
+        except (psycopg2.Error, ValueError) as hiba:
+            conn.rollback()
+            print("Módosítási hiba:", hiba)
             return False
 
         finally:
