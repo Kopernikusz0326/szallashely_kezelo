@@ -1,6 +1,6 @@
 from szallashely_kezelo import main
 from modellek import Cim, Szalloda, Panzio, Camping
-
+from adatbazis import adatbazis_kapcsolat
 
 def test_foprogram(capsys):
     main()
@@ -32,3 +32,10 @@ def test_camping():
 
     assert camping.aktualis_ar() == 5000
     assert camping.vizparti == True
+
+def test_adatbazis_kapcsolat():
+    conn = adatbazis_kapcsolat()
+
+    assert conn is not None
+
+    conn.close()
