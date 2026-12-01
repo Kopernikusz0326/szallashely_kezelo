@@ -59,9 +59,21 @@ class FoglalasTarolo:
 
         return True
 
-    def listaz(self):
+    def listaz(self, kezdet=None, vege=None):
+
+        if (kezdet is None) != (vege is None):
+            raise ValueError("Mindkét dátumot meg kell adni!")
+
+        if kezdet is not None:
+            if kezdet >= vege:
+                raise ValueError("A kezdő dátumnak korábbinak kell lennie!")
 
         for foglalas in self.foglalasok:
+
+            if kezdet is not None:
+                if foglalas.kezdet >= vege or foglalas.vege <= kezdet:
+                    continue
+
             print(
                 foglalas.vendeg_neve,
                 foglalas.kezdet,
