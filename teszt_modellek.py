@@ -5,6 +5,7 @@ from tarolo import SzallashelyTarolo
 from datetime import date
 from foglalasok import Foglalas, FoglalasTarolo
 from ajanlatok import Ajanlat, AjanlatTarolo
+from felhasznalok import Felhasznalo, FelhasznaloTarolo
 
 def test_foprogram(capsys):
     main()
@@ -104,3 +105,32 @@ def test_ajanlat_tarolo():
 
     tarolo = AjanlatTarolo()
     tarolo.hozzaad(ajanlat)
+
+def test_felhasznalo():
+    felhasznalo = Felhasznalo("tesztuser", "titkos123", "admin")
+
+    assert felhasznalo.felhasznalonev == "tesztuser"
+    assert felhasznalo.jogosultsag == "admin"
+    assert felhasznalo.jelszo_ellenorzes("titkos123") == True
+    assert felhasznalo.jelszo_ellenorzes("rosszjelszo") == False
+
+
+def test_felhasznalo_tarolo():
+    felhasznalo = Felhasznalo("tesztuser", "titkos123")
+
+    tarolo = FelhasznaloTarolo()
+    tarolo.hozzaad(felhasznalo)
+
+    assert len(tarolo.felhasznalok) == 1
+    assert tarolo.keres("tesztuser") == felhasznalo
+
+
+def test_bejelentkezes():
+    felhasznalo = Felhasznalo("tesztuser", "titkos123")
+
+    tarolo = FelhasznaloTarolo()
+    tarolo.hozzaad(felhasznalo)
+
+    assert tarolo.bejelentkezes("tesztuser", "titkos123") == felhasznalo
+    assert tarolo.bejelentkezes("tesztuser", "hibas") == None
+    assert tarolo.bejelentkezes("masikuser", "titkos123") == None
