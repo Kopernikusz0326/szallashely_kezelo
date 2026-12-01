@@ -285,3 +285,56 @@ def test_szalloda_mentese_adatbazisba():
 
     finally:
         tesztadat_torlese("TESZT999")
+
+
+def test_szallashely_torlese_adatbazisbol():
+    cim = Cim(1051, "Budapest", "Toroltes utca", "1")
+
+    szalloda = Szalloda(
+        "TESZT997",
+        "üzleti",
+        cim,
+        10000,
+        3,
+        True
+    )
+
+    tarolo = SzallashelyTarolo()
+
+    # Korábbi tesztadat törlése
+    tesztadat_torlese("TESZT997")
+
+    try:
+        # Szálloda létrehozása és mentése
+        sikeres = tarolo.hozzaad(szalloda)
+
+        assert sikeres is True
+        assert len(tarolo) == 1
+
+        # Szálloda törlése
+        torles_sikeres = tarolo.torol("TESZT997")
+
+        assert torles_sikeres is True
+        assert len(tarolo) == 0
+        assert tarolo.keres("TESZT997") is None
+
+        # Ellenőrzés az adatbázisban
+        conn = adatbazis_kapcsolat()
+        kurzor = conn.cursor()
+
+        kurzor.execute(
+            "SELECT id FROM szallashelyek WHERE azonosito = %s",
+            ("TESZT997",)
+        )
+
+        eredmeny = kurzor.fetchone()
+
+        kurzor.close()
+        conn.close()
+
+        assert eredmeny is None
+
+        print("Sikeres adatbázis-törlési teszt!")
+
+    finally:
+        tesztadat_torlese("TESZT997")
