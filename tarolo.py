@@ -1,6 +1,8 @@
 
+import psycopg2
+
 from modellek import Szallashely, Cim, Szalloda, Panzio, Camping
-from adatbazis import sql_lekerdezes
+from adatbazis import adatbazis_kapcsolat, sql_lekerdezes
 
 
 class SzallashelyTarolo(list):
@@ -16,7 +18,16 @@ class SzallashelyTarolo(list):
             if elem.azonosito == szallashely.azonosito:
                 raise ValueError("Ez az azonosító már létezik!")
 
+        # Mentés az adatbázisba
+        sikeres = self.mentes_adatbazisba(szallashely)
+
+        if not sikeres:
+            return False
+
+        # Hozzáadás a memóriában tárolt listához
         self.append(szallashely)
+
+        return True
 
     def torol(self, azonosito):
         for elem in self:
@@ -130,6 +141,107 @@ class SzallashelyTarolo(list):
             else:
                 continue
 
-            self.hozzaad(szallashely)
+            # Betöltéskor nem mentünk újra az adatbázisba!
+            self.append(szallashely)
 
         return True
+
+    def mentes_adatbazisba(self, szallashely):
+        """Új szálláshely mentése a PostgreSQL-adatbázisba."""
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return False
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            # Alapadatok mentése
+            sql = """
+                INSERT INTO szallashelyek
+                (azonosito, fajta, iranyitoszam, varos, utca, hazszam, tipus)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """
+
+            kurzor.execute(sql, (
+                szallashely.azonosito,
+                szallashely.fajta,
+                szallashely.cim.iranyitoszam,
+                szallashely.cim.varos,
+                szallashely.cim.utca,
+                szallashely.cim.hazszam,
+                szallashely.tipus
+            ))
+
+            db_id = kurzor.fetchone()[0]
+
+            # Szálloda adatainak mentése
+            if isinstance(szallashely, Szalloda):
+
+                kurzor.execute("""
+                    INSERT INTO epitett_szallashelyek
+                    (szallashely_id, alap_szobaar, csillagok)
+                    VALUES (%s, %s, %s)
+                """, (
+                    db_id,
+                    szallashely.alap_szobaar,
+                    szallashely.csillagok_szama
+                ))
+
+                kurzor.execute("""
+                    INSERT INTO szallodak
+                    (szallashely_id, wellness)
+                    VALUES (%s, %s)
+                """, (db_id, szallashely.wellness))
+
+            # Panzió adatainak mentése
+            elif isinstance(szallashely, Panzio):
+
+                kurzor.execute("""
+                    INSERT INTO epitett_szallashelyek
+                    (szallashely_id, alap_szobaar, csillagok)
+                    VALUES (%s, %s, %s)
+                """, (
+                    db_id,
+                    szallashely.alap_szobaar,
+                    szallashely.csillagok_szama
+                ))
+
+                kurzor.execute("""
+                    INSERT INTO panzio
+                    (szallashely_id, reggeli)
+                    VALUES (%s, %s)
+                """, (db_id, szallashely.reggeli))
+
+            # Camping adatainak mentése
+            elif isinstance(szallashely, Camping):
+
+                kurzor.execute("""
+                    INSERT INTO campingek
+                    (szallashely_id, vizparti)
+                    VALUES (%s, %s)
+                """, (db_id, szallashely.vizparti))
+
+            else:
+                raise ValueError("Ismeretlen szálláshelytípus!")
+
+            conn.commit()
+
+            szallashely.db_id = db_id
+
+            return True
+
+        except (psycopg2.Error, ValueError) as hiba:
+            conn.rollback()
+            print("Mentési hiba:", hiba)
+            return False
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
