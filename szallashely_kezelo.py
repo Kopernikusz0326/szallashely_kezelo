@@ -86,7 +86,7 @@ def szallashely_ar(szallashely, ajanlat_tarolo):
 
 
 def szallashelyek_megjelenitese(szallashely_tarolo, ajanlat_tarolo):
-    """Az összes szálláshely és aktuális ára."""
+    """Az összes szálláshely megjelenítése az aktuális árral."""
     print("\n--- SZÁLLÁSHELYEK ---")
 
     if not szallashely_tarolo:
@@ -94,12 +94,23 @@ def szallashelyek_megjelenitese(szallashely_tarolo, ajanlat_tarolo):
         return
 
     for szallashely in szallashely_tarolo:
-        print("\n", szallashely)
-        print("Adatbázis-azonosító:", szallashely.db_id)
-        print("Aktuális ár:", szallashely_ar(
-            szallashely,
-            ajanlat_tarolo
-        ), "Ft")
+        print("\n------------------------------")
+        print("Azonosító:", szallashely.azonosito)
+        print("Típus:", szallashely.tipus)
+        print("Fajta:", szallashely.fajta)
+        print(
+            "Cím:",
+            szallashely.cim.iranyitoszam,
+            szallashely.cim.varos,
+            szallashely.cim.utca,
+            szallashely.cim.hazszam
+        )
+        print(
+            "Aktuális ár:",
+            szallashely_ar(szallashely, ajanlat_tarolo),
+            "Ft"
+        )
+        print("------------------------------")
 
 
 def szallashely_letrehozasa(szallashely_tarolo):
@@ -390,6 +401,77 @@ def felhasznalo_letrehozasa(felhasznalo_tarolo, elso_admin=False):
         print("A felhasználó mentése nem sikerült!")
 
 
+def felhasznalok_listazasa(felhasznalo_tarolo):
+    """Az összes felhasználó adatainak megjelenítése."""
+    print("\n--- FELHASZNÁLÓK ---")
+
+    if not felhasznalo_tarolo.felhasznalok:
+        print("Nincs rögzített felhasználó.")
+        return
+
+    for felhasznalo in felhasznalo_tarolo.felhasznalok:
+        print("------------------------------")
+        print("Adatbázis-azonosító:", felhasznalo.db_id)
+        print("Felhasználónév:", felhasznalo.felhasznalonev)
+        print("Jogosultság:", felhasznalo.jogosultsag)
+
+    print("------------------------------")
+
+
+def felhasznalo_torlese(
+    felhasznalo_tarolo,
+    bejelentkezett_felhasznalo
+):
+    """Felhasználó törlése, saját fiók és utolsó admin védelmével."""
+    print("\n--- FELHASZNÁLÓ TÖRLÉSE ---")
+
+    felhasznalok_listazasa(felhasznalo_tarolo)
+
+    if not felhasznalo_tarolo.felhasznalok:
+        return
+
+    db_id = bekeres_egesz(
+        "A törlendő felhasználó adatbázis-azonosítója: "
+    )
+
+    torlendo = next(
+        (
+            elem for elem in felhasznalo_tarolo.felhasznalok
+            if elem.db_id == db_id
+        ),
+        None
+    )
+
+    if torlendo is None:
+        print("Nem található ilyen felhasználó.")
+        return
+
+    if torlendo.db_id == bejelentkezett_felhasznalo.db_id:
+        print("A bejelentkezett felhasználó saját fiókja nem törölhető!")
+        return
+
+    if torlendo.jogosultsag == "admin":
+        adminok = [
+            elem for elem in felhasznalo_tarolo.felhasznalok
+            if elem.jogosultsag == "admin"
+        ]
+
+        if len(adminok) <= 1:
+            print("Az utolsó adminisztrátor nem törölhető!")
+            return
+
+    if not bekeres_igen_nem(
+        f"Biztosan törlöd ezt a felhasználót: {torlendo.felhasznalonev}?"
+    ):
+        print("A törlés megszakítva.")
+        return
+
+    if felhasznalo_tarolo.torol(db_id):
+        print("A felhasználó sikeresen törölve!")
+    else:
+        print("A felhasználó törlése nem sikerült!")
+
+
 def bejelentkezes(felhasznalo_tarolo):
     """Felhasználó bejelentkeztetése."""
     print("\n--- BEJELENTKEZÉS ---")
@@ -430,6 +512,9 @@ def fo_menu():
     print("13 – Szálláshelyek szűrése")
     print("14 – Szálláshelyek rendezése")
     print("15 – Kijelentkezés")
+    print("16 – Új felhasználó létrehozása")
+    print("17 – Felhasználók listázása")
+    print("18 – Felhasználó törlése")
     print("0 – Kilépés")
     print("============================")
 
@@ -440,7 +525,8 @@ def admin_menu(
     ajanlat_tarolo,
     szolgaltatasok,
     felhasznalo_tarolo,
-    naplo
+    naplo,
+    bejelentkezett_felhasznalo
 ):
     """Adminisztrátori főmenü."""
     while True:
@@ -493,16 +579,24 @@ def admin_menu(
             elif valasztas == "12":
                 varos = bekeres_szoveg("Város neve: ")
                 darab = szolgaltatasok.varos_szerinti_darabszam(varos)
-                print(f"{varos} városban {darab} szálláshely található.")
+                print(
+                    f"{varos} városban {darab} szálláshely található."
+                )
 
             elif valasztas == "13":
                 print("1 – Azonosító")
                 print("2 – Fajta")
                 szempont = input("Szűrési szempont: ").strip()
 
-                feltetel = "azonosito" if szempont == "1" else "fajta"
-                ertek = bekeres_szoveg("Keresett érték: ")
+                if szempont == "1":
+                    feltetel = "azonosito"
+                elif szempont == "2":
+                    feltetel = "fajta"
+                else:
+                    print("Érvénytelen szűrési szempont!")
+                    continue
 
+                ertek = bekeres_szoveg("Keresett érték: ")
                 eredmeny = szolgaltatasok.szures(feltetel, ertek)
 
                 for elem in eredmeny:
@@ -516,14 +610,30 @@ def admin_menu(
                 print("2 – Fajta")
                 szempont = input("Rendezési szempont: ").strip()
 
-                rendezesi_szempont = (
-                    "azonosito" if szempont == "1" else "fajta"
-                )
+                if szempont == "1":
+                    rendezesi_szempont = "azonosito"
+                elif szempont == "2":
+                    rendezesi_szempont = "fajta"
+                else:
+                    print("Érvénytelen rendezési szempont!")
+                    continue
 
                 for elem in szolgaltatasok.rendezes(
                     rendezesi_szempont
                 ):
                     print(elem)
+
+            elif valasztas == "16":
+                felhasznalo_letrehozasa(felhasznalo_tarolo)
+
+            elif valasztas == "17":
+                felhasznalok_listazasa(felhasznalo_tarolo)
+
+            elif valasztas == "18":
+                felhasznalo_torlese(
+                    felhasznalo_tarolo,
+                    bejelentkezett_felhasznalo
+                )
 
             elif valasztas == "15":
                 print("Sikeres kijelentkezés.")
@@ -594,19 +704,27 @@ def main(interaktiv=False):
 
         if not szallashely_tarolo.betoltes_adatbazisbol():
             print("A szálláshelyek betöltése nem sikerült!")
-            naplo.adatbazis_hiba("Szálláshelyek betöltése sikertelen.")
+            naplo.adatbazis_hiba(
+                "Szálláshelyek betöltése sikertelen."
+            )
 
         if not foglalas_tarolo.betoltes_adatbazisbol():
             print("A foglalások betöltése nem sikerült!")
-            naplo.adatbazis_hiba("Foglalások betöltése sikertelen.")
+            naplo.adatbazis_hiba(
+                "Foglalások betöltése sikertelen."
+            )
 
         if not ajanlat_tarolo.betoltes_adatbazisbol():
             print("Az ajánlatok betöltése nem sikerült!")
-            naplo.adatbazis_hiba("Ajánlatok betöltése sikertelen.")
+            naplo.adatbazis_hiba(
+                "Ajánlatok betöltése sikertelen."
+            )
 
         if not felhasznalo_tarolo.betoltes_adatbazisbol():
             print("A felhasználók betöltése nem sikerült!")
-            naplo.adatbazis_hiba("Felhasználók betöltése sikertelen.")
+            naplo.adatbazis_hiba(
+                "Felhasználók betöltése sikertelen."
+            )
 
         szolgaltatasok = SzallashelySzolgaltatasok(
             szallashely_tarolo
@@ -636,7 +754,8 @@ def main(interaktiv=False):
                     ajanlat_tarolo,
                     szolgaltatasok,
                     felhasznalo_tarolo,
-                    naplo
+                    naplo,
+                    felhasznalo
                 )
             else:
                 eredmeny = felhasznaloi_menu(
