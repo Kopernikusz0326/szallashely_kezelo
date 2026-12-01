@@ -1,10 +1,34 @@
 from szallashely_kezelo import main
+from modellek import Cim, Szalloda, Panzio, Camping
 
 
-def test_main(capsys):
+def test_foprogram(capsys):
     main()
-
     output = capsys.readouterr().out
 
     assert "SZÁLLÁSHELY-KEZELŐ" in output
     assert "A program előkészítése folyamatban..." in output
+
+
+def test_szalloda():
+    cim = Cim(1051, "Budapest", "Váci utca", "10")
+    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+
+    assert szalloda.aktualis_ar() == 13000
+    assert szalloda.wellness == True
+
+
+def test_panzio():
+    cim = Cim(2000, "Szentendre", "Fő utca", "5")
+    panzio = Panzio("PANZIO01", "egyéb", cim, 10000, 2, True)
+
+    assert panzio.aktualis_ar() == 12000
+    assert panzio.reggeli == True
+
+
+def test_camping():
+    cim = Cim(2500, "Esztergom", "Duna utca", "3")
+    camping = Camping("CAMPING1", "sport", cim, True)
+
+    assert camping.aktualis_ar() == 5000
+    assert camping.vizparti == True
