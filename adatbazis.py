@@ -46,3 +46,29 @@ def sql_vegrehajtas(sql, adatok=None):
         conn.close()
 
 kapcsolat = adatbazis_kapcsolat()
+
+
+def sql_lekerdezes(sql, adatok=None):
+    """Adatok lekérdezése a PostgreSQL-adatbázisból."""
+
+    conn = adatbazis_kapcsolat()
+
+    if conn is None:
+        return None
+
+    try:
+        kurzor = conn.cursor()
+        kurzor.execute(sql, adatok)
+
+        eredmeny = kurzor.fetchall()
+
+        kurzor.close()
+
+        return eredmeny
+
+    except psycopg2.Error as hiba:
+        print("Adatbázis-lekérdezési hiba:", hiba)
+        return None
+
+    finally:
+        conn.close()
