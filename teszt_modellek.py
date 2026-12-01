@@ -4,6 +4,7 @@ from adatbazis import adatbazis_kapcsolat
 from tarolo import SzallashelyTarolo
 from datetime import date
 from foglalasok import Foglalas, FoglalasTarolo
+from ajanlatok import Ajanlat, AjanlatTarolo
 
 def test_foprogram(capsys):
     main()
@@ -71,3 +72,35 @@ def test_foglalas():
 
     assert len(tarolo.foglalasok) == 1
     assert tarolo.foglalasok[0].vendeg_neve == "Kovács Péter"
+
+def test_ajanlat():
+    ajanlat = Ajanlat(
+        1, 20,
+        date(2027, 6, 1),
+        date(2027, 6, 30)
+    )
+
+    assert ajanlat.kedvezmeny == 20
+    assert ajanlat.ervenyes_e(date(2027, 6, 15)) == True
+    assert ajanlat.ervenyes_e(date(2027, 7, 1)) == False
+
+
+def test_kedvezmenyes_ar():
+    ajanlat = Ajanlat(
+        1, 20,
+        date(2027, 6, 1),
+        date(2027, 6, 30)
+    )
+
+    assert ajanlat.kedvezmenyes_ar(10000) == 8000
+
+
+def test_ajanlat_tarolo():
+    ajanlat = Ajanlat(
+        1, 20,
+        date(2027, 6, 1),
+        date(2027, 6, 30)
+    )
+
+    tarolo = AjanlatTarolo()
+    tarolo.hozzaad(ajanlat)
