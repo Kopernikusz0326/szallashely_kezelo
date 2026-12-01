@@ -1,3 +1,4 @@
+
 import psycopg2
 
 
@@ -17,3 +18,31 @@ def adatbazis_kapcsolat():
     except psycopg2.Error as hiba:
         print("Adatbázis-kapcsolati hiba:", hiba)
         return None
+
+
+def sql_vegrehajtas(sql, adatok=None):
+    """SQL-parancs végrehajtása az adatbázisban."""
+
+    conn = adatbazis_kapcsolat()
+
+    if conn is None:
+        return None
+
+    try:
+        kurzor = conn.cursor()
+
+        kurzor.execute(sql, adatok)
+
+        conn.commit()
+
+        return kurzor
+
+    except psycopg2.Error as hiba:
+        conn.rollback()
+        print("SQL végrehajtási hiba:", hiba)
+        return None
+
+    finally:
+        conn.close()
+
+kapcsolat = adatbazis_kapcsolat()
