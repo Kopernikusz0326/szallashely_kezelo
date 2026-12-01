@@ -1,5 +1,6 @@
-from modellek import Szallashely
-from adatbazis import adatbazis_kapcsolat
+
+from modellek import Szallashely, Cim, Szalloda, Panzio, Camping
+from adatbazis import sql_lekerdezes
 
 
 class SzallashelyTarolo(list):
@@ -43,3 +44,92 @@ class SzallashelyTarolo(list):
                 return True
 
         return False
+
+    def betoltes_adatbazisbol(self):
+        """Szálláshelyek betöltése az adatbázisból."""
+
+        sql = """
+            SELECT
+                s.id,
+                s.azonosito,
+                s.fajta,
+                s.iranyitoszam,
+                s.varos,
+                s.utca,
+                s.hazszam,
+                s.tipus,
+                e.alap_szobaar,
+                e.csillagok,
+                sz.wellness,
+                p.reggeli,
+                c.vizparti
+            FROM szallashelyek s
+            LEFT JOIN epitett_szallashelyek e
+                ON s.id = e.szallashely_id
+            LEFT JOIN szallodak sz
+                ON s.id = sz.szallashely_id
+            LEFT JOIN panzio p
+                ON s.id = p.szallashely_id
+            LEFT JOIN campingek c
+                ON s.id = c.szallashely_id
+            ORDER BY s.id
+        """
+
+        eredmeny = sql_lekerdezes(sql)
+
+        if eredmeny is None:
+            return False
+
+        self.clear()
+
+        for sor in eredmeny:
+            db_id = sor[0]
+            azonosito = sor[1]
+            fajta = sor[2]
+
+            cim = Cim(
+                sor[3],
+                sor[4],
+                sor[5],
+                sor[6]
+            )
+
+            tipus = sor[7]
+
+            if tipus == "szálloda":
+                szallashely = Szalloda(
+                    azonosito,
+                    fajta,
+                    cim,
+                    sor[8],
+                    sor[9],
+                    sor[10],
+                    db_id
+                )
+
+            elif tipus == "panzió":
+                szallashely = Panzio(
+                    azonosito,
+                    fajta,
+                    cim,
+                    sor[8],
+                    sor[9],
+                    sor[11],
+                    db_id
+                )
+
+            elif tipus == "camping":
+                szallashely = Camping(
+                    azonosito,
+                    fajta,
+                    cim,
+                    sor[12],
+                    db_id
+                )
+
+            else:
+                continue
+
+            self.hozzaad(szallashely)
+
+        return True
