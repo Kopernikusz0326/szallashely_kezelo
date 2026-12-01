@@ -6,6 +6,7 @@ from datetime import date
 from foglalasok import Foglalas, FoglalasTarolo
 from ajanlatok import Ajanlat, AjanlatTarolo
 from felhasznalok import Felhasznalo, FelhasznaloTarolo
+from szolgaltatasok import SzallashelySzolgaltatasok
 
 def test_foprogram(capsys):
     main()
@@ -134,3 +135,56 @@ def test_bejelentkezes():
     assert tarolo.bejelentkezes("tesztuser", "titkos123") == felhasznalo
     assert tarolo.bejelentkezes("tesztuser", "hibas") == None
     assert tarolo.bejelentkezes("masikuser", "titkos123") == None
+
+
+def test_szallashely_statisztikak():
+    cim = Cim(1051, "Budapest", "Váci utca", "10")
+
+    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+    panzio = Panzio("PANZIO01", "egyéb", cim, 12000, 2, True)
+    camping = Camping("CAMPING1", "sport", cim, True)
+
+    szolgaltatas = SzallashelySzolgaltatasok(
+        [szalloda, panzio, camping]
+    )
+
+    szolgaltatas.statisztikak()
+
+
+def test_varos_szerinti_darabszam():
+    cim1 = Cim(1051, "Budapest", "Váci utca", "10")
+    cim2 = Cim(6720, "Szeged", "Kossuth utca", "5")
+
+    szalloda = Szalloda("HOTEL001", "üzleti", cim1, 10000, 3, True)
+    panzio = Panzio("PANZIO01", "egyéb", cim2, 12000, 2, True)
+
+    szolgaltatas = SzallashelySzolgaltatasok([szalloda, panzio])
+
+    assert szolgaltatas.varos_szerinti_darabszam("Budapest") == 1
+    assert szolgaltatas.varos_szerinti_darabszam("Szeged") == 1
+    assert szolgaltatas.varos_szerinti_darabszam("Pécs") == 0
+
+
+def test_szures():
+    cim = Cim(1051, "Budapest", "Váci utca", "10")
+
+    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+    panzio = Panzio("PANZIO01", "egyéb", cim, 12000, 2, True)
+
+    szolgaltatas = SzallashelySzolgaltatasok([szalloda, panzio])
+
+    assert szolgaltatas.szures("azonosito", "HOTEL001") == [szalloda]
+    assert szolgaltatas.szures("fajta", "egyéb") == [panzio]
+
+
+def test_rendezes():
+    cim = Cim(1051, "Budapest", "Váci utca", "10")
+
+    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+    panzio = Panzio("PANZIO01", "egyéb", cim, 12000, 2, True)
+
+    szolgaltatas = SzallashelySzolgaltatasok([panzio, szalloda])
+
+    eredmeny = szolgaltatas.rendezes("azonosito")
+
+    assert eredmeny == [szalloda, panzio]
