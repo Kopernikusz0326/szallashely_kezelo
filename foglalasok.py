@@ -164,3 +164,52 @@ class FoglalasTarolo:
                 kurzor.close()
 
             conn.close()
+
+    def torol(self, db_id):
+        """Foglalás törlése az adatbázisból és a listából."""
+
+        foglalas = None
+
+        for elem in self.foglalasok:
+            if elem.db_id == db_id:
+                foglalas = elem
+                break
+
+        if foglalas is None:
+            return False
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return False
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            kurzor.execute(
+                "DELETE FROM foglalasok WHERE id = %s",
+                (db_id,)
+            )
+
+            if kurzor.rowcount == 0:
+                conn.rollback()
+                return False
+
+            conn.commit()
+
+            self.foglalasok.remove(foglalas)
+
+            return True
+
+        except psycopg2.Error as hiba:
+            conn.rollback()
+            print("Foglalás törlési hiba:", hiba)
+            return False
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
