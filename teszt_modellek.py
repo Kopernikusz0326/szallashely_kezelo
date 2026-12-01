@@ -1,3 +1,4 @@
+
 from szallashely_kezelo import main
 from modellek import Cim, Szalloda, Panzio, Camping
 from adatbazis import adatbazis_kapcsolat
@@ -8,6 +9,24 @@ from ajanlatok import Ajanlat, AjanlatTarolo
 from felhasznalok import Felhasznalo, FelhasznaloTarolo
 from szolgaltatasok import SzallashelySzolgaltatasok
 from naplozas import Naplozas
+
+
+def tesztadat_torlese(azonosito):
+    """Próbarekord törlése az adatbázisból."""
+    conn = adatbazis_kapcsolat()
+
+    if conn is not None:
+        try:
+            kurzor = conn.cursor()
+            kurzor.execute(
+                "DELETE FROM szallashelyek WHERE azonosito = %s",
+                (azonosito,)
+            )
+            conn.commit()
+            kurzor.close()
+        finally:
+            conn.close()
+
 
 def test_foprogram(capsys):
     main()
@@ -40,6 +59,7 @@ def test_camping():
     assert camping.aktualis_ar() == 5000
     assert camping.vizparti == True
 
+
 def test_adatbazis_kapcsolat():
     conn = adatbazis_kapcsolat()
 
@@ -47,20 +67,29 @@ def test_adatbazis_kapcsolat():
 
     conn.close()
 
+
 def test_tarolo():
     cim = Cim(1051, "Budapest", "Váci utca", "10")
-    szalloda = Szalloda("HOTEL001", "üzleti", cim, 10000, 3, True)
+    szalloda = Szalloda("TESZT998", "üzleti", cim, 10000, 3, True)
 
     tarolo = SzallashelyTarolo()
 
-    tarolo.hozzaad(szalloda)
+    tesztadat_torlese("TESZT998")
 
-    assert len(tarolo) == 1
-    assert tarolo.keres("HOTEL001") == szalloda
+    try:
+        sikeres = tarolo.hozzaad(szalloda)
 
-    tarolo.torol("HOTEL001")
+        assert sikeres == True
+        assert len(tarolo) == 1
+        assert tarolo.keres("TESZT998") == szalloda
 
-    assert len(tarolo) == 0
+        tarolo.torol("TESZT998")
+
+        assert len(tarolo) == 0
+
+    finally:
+        tesztadat_torlese("TESZT998")
+
 
 def test_foglalas():
     foglalas = Foglalas(
@@ -75,6 +104,7 @@ def test_foglalas():
 
     assert len(tarolo.foglalasok) == 1
     assert tarolo.foglalasok[0].vendeg_neve == "Kovács Péter"
+
 
 def test_ajanlat():
     ajanlat = Ajanlat(
@@ -107,6 +137,9 @@ def test_ajanlat_tarolo():
 
     tarolo = AjanlatTarolo()
     tarolo.hozzaad(ajanlat)
+
+    assert len(tarolo.ajanlatok) == 1
+
 
 def test_felhasznalo():
     felhasznalo = Felhasznalo("tesztuser", "titkos123", "admin")
@@ -190,6 +223,7 @@ def test_rendezes():
 
     assert eredmeny == [szalloda, panzio]
 
+
 def test_naplozas(tmp_path):
     fajl = tmp_path / "teszt_naplo.txt"
 
@@ -209,6 +243,7 @@ def test_naplozas(tmp_path):
     assert "Adatbázis-hiba: Kapcsolati hiba" in tartalom
     assert "Hibás felhasználói bemenet: Hibás azonosító" in tartalom
 
+
 def test_adatbazisbol_betoltes():
     tarolo = SzallashelyTarolo()
 
@@ -222,3 +257,31 @@ def test_adatbazisbol_betoltes():
     assert tarolo.keres("CAMPING1") is not None
 
     print("Sikeres adatbázis-betöltési teszt!")
+
+
+def test_szalloda_mentese_adatbazisba():
+    tarolo = SzallashelyTarolo()
+
+    cim = Cim(1051, "Budapest", "Teszt utca", "1")
+
+    szalloda = Szalloda(
+        "TESZT999",
+        "üzleti",
+        cim,
+        10000,
+        3,
+        True
+    )
+
+    tesztadat_torlese("TESZT999")
+
+    try:
+        sikeres = tarolo.mentes_adatbazisba(szalloda)
+
+        assert sikeres == True
+        assert szalloda.db_id is not None
+
+        print("Sikeres szálloda-adatbázisba mentési teszt!")
+
+    finally:
+        tesztadat_torlese("TESZT999")
