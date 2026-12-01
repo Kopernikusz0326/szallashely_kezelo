@@ -13,23 +13,28 @@ from naplozas import Naplozas
 
 def tesztadat_torlese(azonosito):
     """Próbarekord törlése az adatbázisból."""
+
     conn = adatbazis_kapcsolat()
 
     if conn is not None:
         try:
             kurzor = conn.cursor()
+
             kurzor.execute(
                 "DELETE FROM szallashelyek WHERE azonosito = %s",
                 (azonosito,)
             )
+
             conn.commit()
             kurzor.close()
+
         finally:
             conn.close()
 
 
 def test_foprogram(capsys):
     main()
+
     output = capsys.readouterr().out
 
     assert "SZÁLLÁSHELY-KEZELŐ" in output
@@ -91,17 +96,37 @@ def test_tarolo():
         tesztadat_torlese("TESZT998")
 
 
-def test_foglalas():
+def test_foglalas(monkeypatch):
     foglalas = Foglalas(
-        1, "Kovács Péter", "06301234567",
+        1,
+        "Kovács Péter",
+        "06301234567",
         "peter@email.com",
         date(2027, 6, 1),
         date(2027, 6, 5)
     )
 
     tarolo = FoglalasTarolo()
-    tarolo.hozzaad(foglalas)
 
+    # Adatbázis-ellenőrzés helyettesítése
+    monkeypatch.setattr(
+        tarolo,
+        "ellenoriz_utkozest_adatbazisban",
+        lambda foglalas: False
+    )
+
+    # Mentés helyettesítése
+    def teszt_mentes(foglalas):
+        foglalas.db_id = 1
+        return True
+
+    monkeypatch.setattr(
+        tarolo,
+        "mentes_adatbazisba",
+        teszt_mentes
+    )
+
+    assert tarolo.hozzaad(foglalas) == True
     assert len(tarolo.foglalasok) == 1
     assert tarolo.foglalasok[0].vendeg_neve == "Kovács Péter"
 
@@ -301,24 +326,20 @@ def test_szallashely_torlese_adatbazisbol():
 
     tarolo = SzallashelyTarolo()
 
-    # Korábbi tesztadat törlése
     tesztadat_torlese("TESZT997")
 
     try:
-        # Szálloda létrehozása és mentése
         sikeres = tarolo.hozzaad(szalloda)
 
-        assert sikeres is True
+        assert sikeres == True
         assert len(tarolo) == 1
 
-        # Szálloda törlése
         torles_sikeres = tarolo.torol("TESZT997")
 
-        assert torles_sikeres is True
+        assert torles_sikeres == True
         assert len(tarolo) == 0
         assert tarolo.keres("TESZT997") is None
 
-        # Ellenőrzés az adatbázisban
         conn = adatbazis_kapcsolat()
         kurzor = conn.cursor()
 
@@ -357,11 +378,10 @@ def test_szallashely_modositasa_adatbazisban():
     )
 
     try:
-        # Szálloda létrehozása
         sikeres = tarolo.hozzaad(szalloda)
-        assert sikeres is True
 
-        # Új adatok megadása
+        assert sikeres == True
+
         uj_cim = Cim(6720, "Szeged", "Kossuth utca", "20")
 
         uj_szalloda = Szalloda(
@@ -373,18 +393,15 @@ def test_szallashely_modositasa_adatbazisban():
             False
         )
 
-        # Módosítás
         sikeres = tarolo.modosit("TESZT996", uj_szalloda)
 
-        assert sikeres is True
+        assert sikeres == True
 
-        # Python-lista ellenőrzése
         assert tarolo.keres("TESZT996").cim.varos == "Szeged"
         assert tarolo.keres("TESZT996").alap_szobaar == 15000
         assert tarolo.keres("TESZT996").csillagok_szama == 5
         assert tarolo.keres("TESZT996").wellness == False
 
-        # Adatbázis ellenőrzése
         conn = adatbazis_kapcsolat()
         kurzor = conn.cursor()
 
@@ -415,11 +432,8 @@ def test_szallashely_modositasa_adatbazisban():
     finally:
         tesztadat_torlese("TESZT996")
 
-def test_foglalas_mentese_adatbazisba():
-    from datetime import date
-    from foglalasok import Foglalas, FoglalasTarolo
-    from adatbazis import adatbazis_kapcsolat
 
+def test_foglalas_mentese_adatbazisba():
     conn = adatbazis_kapcsolat()
     kurzor = conn.cursor()
 
@@ -446,30 +460,28 @@ def test_foglalas_mentese_adatbazisba():
 
     tarolo = FoglalasTarolo()
 
-    assert tarolo.hozzaad(foglalas) is True
-    assert foglalas.db_id is not None
-
-    # A tesztfoglalás törlése az adatbázisból
-    conn = adatbazis_kapcsolat()
-    kurzor = conn.cursor()
-
     try:
-        kurzor.execute(
-            "DELETE FROM foglalasok WHERE id = %s",
-            (foglalas.db_id,)
-        )
-        conn.commit()
+        assert tarolo.hozzaad(foglalas) == True
+        assert foglalas.db_id is not None
+
     finally:
-        kurzor.close()
-        conn.close()
+        if foglalas.db_id is not None:
+            conn = adatbazis_kapcsolat()
+            kurzor = conn.cursor()
+
+            try:
+                kurzor.execute(
+                    "DELETE FROM foglalasok WHERE id = %s",
+                    (foglalas.db_id,)
+                )
+                conn.commit()
+
+            finally:
+                kurzor.close()
+                conn.close()
 
 
 def test_foglalasok_betoltese_adatbazisbol():
-    from datetime import date
-    from foglalasok import Foglalas, FoglalasTarolo
-    from adatbazis import adatbazis_kapcsolat
-
-    # Meglévő szálláshely azonosítójának lekérése
     conn = adatbazis_kapcsolat()
     kurzor = conn.cursor()
 
@@ -496,45 +508,41 @@ def test_foglalasok_betoltese_adatbazisbol():
 
     tarolo = FoglalasTarolo()
 
-    assert tarolo.hozzaad(foglalas) is True
-
-    # Új tárolóba betöltjük az adatbázisban lévő foglalásokat
-    uj_tarolo = FoglalasTarolo()
-
-    assert uj_tarolo.betoltes_adatbazisbol() is True
-
-    # Ellenőrizzük, hogy megtalálható-e a tesztfoglalás
-    betoltott = None
-
-    for elem in uj_tarolo.foglalasok:
-        if elem.db_id == foglalas.db_id:
-            betoltott = elem
-            break
-
-    assert betoltott is not None
-    assert betoltott.vendeg_neve == "Betöltés Teszt"
-
-    # Tesztadat törlése az adatbázisból
-    conn = adatbazis_kapcsolat()
-    kurzor = conn.cursor()
-
     try:
-        kurzor.execute(
-            "DELETE FROM foglalasok WHERE id = %s",
-            (foglalas.db_id,)
-        )
-        conn.commit()
+        assert tarolo.hozzaad(foglalas) == True
+
+        uj_tarolo = FoglalasTarolo()
+
+        assert uj_tarolo.betoltes_adatbazisbol() == True
+
+        betoltott = None
+
+        for elem in uj_tarolo.foglalasok:
+            if elem.db_id == foglalas.db_id:
+                betoltott = elem
+                break
+
+        assert betoltott is not None
+        assert betoltott.vendeg_neve == "Betöltés Teszt"
+
     finally:
-        kurzor.close()
-        conn.close()
+        if foglalas.db_id is not None:
+            conn = adatbazis_kapcsolat()
+            kurzor = conn.cursor()
+
+            try:
+                kurzor.execute(
+                    "DELETE FROM foglalasok WHERE id = %s",
+                    (foglalas.db_id,)
+                )
+                conn.commit()
+
+            finally:
+                kurzor.close()
+                conn.close()
 
 
 def test_foglalas_torlese_adatbazisbol():
-    from datetime import date
-    from foglalasok import Foglalas, FoglalasTarolo
-    from adatbazis import adatbazis_kapcsolat
-
-    # Meglévő szálláshely lekérése
     conn = adatbazis_kapcsolat()
     kurzor = conn.cursor()
 
@@ -550,7 +558,6 @@ def test_foglalas_torlese_adatbazisbol():
         kurzor.close()
         conn.close()
 
-    # Tesztfoglalás létrehozása
     foglalas = Foglalas(
         szallashely_id,
         "Törlés Teszt",
@@ -562,16 +569,13 @@ def test_foglalas_torlese_adatbazisbol():
 
     tarolo = FoglalasTarolo()
 
-    assert tarolo.hozzaad(foglalas) is True
+    assert tarolo.hozzaad(foglalas) == True
     assert foglalas.db_id is not None
 
-    # Foglalás törlése
-    assert tarolo.torol(foglalas.db_id) is True
+    assert tarolo.torol(foglalas.db_id) == True
 
-    # Ellenőrizzük, hogy a Python-listából is eltűnt
     assert foglalas not in tarolo.foglalasok
 
-    # Ellenőrizzük, hogy az adatbázisból is eltűnt
     conn = adatbazis_kapcsolat()
     kurzor = conn.cursor()
 
@@ -591,12 +595,8 @@ def test_foglalas_torlese_adatbazisbol():
 
 
 def test_foglalasok_listazasa_idoszak_szerint(capsys):
-    from datetime import date
-    from foglalasok import Foglalas, FoglalasTarolo
-
     tarolo = FoglalasTarolo()
 
-    # Három tesztfoglalás létrehozása
     foglalas1 = Foglalas(
         1,
         "Kovács Péter",
@@ -624,14 +624,12 @@ def test_foglalasok_listazasa_idoszak_szerint(capsys):
         date(2043, 7, 5)
     )
 
-    # Hozzáadás a tesztlistához
     tarolo.foglalasok.extend([
         foglalas1,
         foglalas2,
         foglalas3
     ])
 
-    # Listázás június 10. és június 20. között
     tarolo.listaz(
         date(2043, 6, 10),
         date(2043, 6, 20)
@@ -639,9 +637,91 @@ def test_foglalasok_listazasa_idoszak_szerint(capsys):
 
     output = capsys.readouterr().out
 
-    # Az első két foglalásnak meg kell jelennie
     assert "Kovács Péter" in output
     assert "Nagy Anna" in output
-
-    # A harmadik foglalás nem jelenhet meg
     assert "Tóth Béla" not in output
+
+
+def test_adatbazisbeli_foglalasi_utkozes():
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None, "Nincs szálláshely az adatbázisban!"
+
+        szallashely_id = eredmeny[0]
+
+        # Korábbi tesztadatok törlése
+        kurzor.execute("""
+            DELETE FROM foglalasok
+            WHERE email IN (
+                'utkozes1@example.com',
+                'utkozes2@example.com'
+            )
+        """)
+
+        conn.commit()
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    elso_foglalas = Foglalas(
+        szallashely_id,
+        "Első Tesztvendég",
+        "0611111111",
+        "utkozes1@example.com",
+        date(2044, 6, 1),
+        date(2044, 6, 5)
+    )
+
+    masodik_foglalas = Foglalas(
+        szallashely_id,
+        "Második Tesztvendég",
+        "0622222222",
+        "utkozes2@example.com",
+        date(2044, 6, 3),
+        date(2044, 6, 7)
+    )
+
+    elso_tarolo = FoglalasTarolo()
+
+    try:
+        # Első foglalás mentése
+        assert elso_tarolo.hozzaad(elso_foglalas) == True
+
+        # Másik tároló, amely nem ismeri az első foglalást
+        masodik_tarolo = FoglalasTarolo()
+
+        # Az adatbázisnak kell felismernie az ütközést
+        try:
+            masodik_tarolo.hozzaad(masodik_foglalas)
+
+            assert False, "Az átfedő foglalást nem akadályozta meg!"
+
+        except ValueError as hiba:
+            assert "már van foglalás" in str(hiba)
+
+    finally:
+        conn = adatbazis_kapcsolat()
+
+        if conn is not None:
+            try:
+                kurzor = conn.cursor()
+
+                kurzor.execute("""
+                    DELETE FROM foglalasok
+                    WHERE email IN (
+                        'utkozes1@example.com',
+                        'utkozes2@example.com'
+                    )
+                """)
+
+                conn.commit()
+
+            finally:
+                kurzor.close()
+                conn.close()
