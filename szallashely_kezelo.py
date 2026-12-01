@@ -28,10 +28,8 @@ def bekeres_szoveg(uzenet):
     """Nem üres szöveg bekérése."""
     while True:
         ertek = input(uzenet).strip()
-
         if ertek:
             return ertek
-
         print("Ez a mező nem lehet üres!")
 
 
@@ -63,7 +61,6 @@ def bekeres_igen_nem(uzenet):
 
         if valasz in ("i", "igen"):
             return True
-
         if valasz in ("n", "nem"):
             return False
 
@@ -171,7 +168,6 @@ def szallashely_letrehozasa(szallashely_tarolo):
             cim,
             vizparti
         )
-
     else:
         print("Érvénytelen szálláshelytípus!")
         return
@@ -185,7 +181,6 @@ def szallashely_letrehozasa(szallashely_tarolo):
 def szallashely_torlese(szallashely_tarolo):
     """Szálláshely törlése azonosító alapján."""
     azonosito = bekeres_szoveg("Törlendő szálláshely azonosítója: ")
-
     szallashely = szallashely_tarolo.keres(azonosito)
 
     if szallashely is None:
@@ -202,7 +197,6 @@ def szallashely_torlese(szallashely_tarolo):
 def szallashely_modositasa(szallashely_tarolo):
     """Szálláshely adatainak módosítása."""
     azonosito = bekeres_szoveg("Módosítandó szálláshely azonosítója: ")
-
     regi = szallashely_tarolo.keres(azonosito)
 
     if regi is None:
@@ -231,7 +225,6 @@ def szallashely_modositasa(szallashely_tarolo):
             regi.csillagok_szama,
             regi.wellness
         )
-
     elif isinstance(regi, Panzio):
         uj = Panzio(
             regi.azonosito,
@@ -241,7 +234,6 @@ def szallashely_modositasa(szallashely_tarolo):
             regi.csillagok_szama,
             regi.reggeli
         )
-
     elif isinstance(regi, Camping):
         uj = Camping(
             regi.azonosito,
@@ -249,7 +241,6 @@ def szallashely_modositasa(szallashely_tarolo):
             cim,
             regi.vizparti
         )
-
     else:
         print("Ismeretlen szálláshelytípus!")
         return
@@ -267,7 +258,6 @@ def foglalas_letrehozasa(foglalas_tarolo, szallashely_tarolo):
     szallashely_azonosito = bekeres_szoveg(
         "Szálláshely azonosítója: "
     )
-
     szallashely = szallashely_tarolo.keres(
         szallashely_azonosito
     )
@@ -299,8 +289,8 @@ def foglalas_letrehozasa(foglalas_tarolo, szallashely_tarolo):
 
 
 def foglalasok_listazasa(foglalas_tarolo):
-    """Foglalások listázása."""
-    print("\n--- FOGLALÁSOK ---")
+    """Az összes foglalás listázása."""
+    print("\n--- ÖSSZES FOGLALÁS ---")
 
     if not foglalas_tarolo.foglalasok:
         print("Nincs rögzített foglalás.")
@@ -309,9 +299,36 @@ def foglalasok_listazasa(foglalas_tarolo):
     foglalas_tarolo.listaz()
 
 
+def foglalasok_listazasa_idoszak_szerint(foglalas_tarolo):
+    """Foglalások listázása egy megadott időszak alapján."""
+    print("\n--- FOGLALÁSOK IDŐSZAK SZERINT ---")
+
+    kezdet = bekeres_datum("Időszak kezdete (ÉÉÉÉ-HH-NN): ")
+    vege = bekeres_datum("Időszak vége (ÉÉÉÉ-HH-NN): ")
+
+    if kezdet >= vege:
+        print("A kezdő dátumnak korábbinak kell lennie!")
+        return
+
+    talalatok = [
+        foglalas
+        for foglalas in foglalas_tarolo.foglalasok
+        if foglalas.kezdet < vege and foglalas.vege > kezdet
+    ]
+
+    if not talalatok:
+        print("Ebben az időszakban nincs foglalás.")
+        return
+
+    print("\nTalált foglalások:")
+    foglalas_tarolo.listaz(kezdet, vege)
+
+
 def foglalas_torlese(foglalas_tarolo):
     """Foglalás törlése adatbázis-azonosító alapján."""
-    db_id = bekeres_egesz("Törlendő foglalás adatbázis-azonosítója: ")
+    db_id = bekeres_egesz(
+        "Törlendő foglalás adatbázis-azonosítója: "
+    )
 
     if bekeres_igen_nem("Biztosan törölni szeretnéd?"):
         if foglalas_tarolo.torol(db_id):
@@ -364,7 +381,9 @@ def ajanlatok_listazasa(ajanlat_tarolo):
 
 def ajanlat_torlese(ajanlat_tarolo):
     """Ajánlat törlése."""
-    db_id = bekeres_egesz("Törlendő ajánlat adatbázis-azonosítója: ")
+    db_id = bekeres_egesz(
+        "Törlendő ajánlat adatbázis-azonosítója: "
+    )
 
     if bekeres_igen_nem("Biztosan törölni szeretnéd?"):
         if ajanlat_tarolo.torol(db_id):
@@ -424,7 +443,6 @@ def felhasznalo_torlese(
 ):
     """Felhasználó törlése, saját fiók és utolsó admin védelmével."""
     print("\n--- FELHASZNÁLÓ TÖRLÉSE ---")
-
     felhasznalok_listazasa(felhasznalo_tarolo)
 
     if not felhasznalo_tarolo.felhasznalok:
@@ -461,7 +479,8 @@ def felhasznalo_torlese(
             return
 
     if not bekeres_igen_nem(
-        f"Biztosan törlöd ezt a felhasználót: {torlendo.felhasznalonev}?"
+        f"Biztosan törlöd ezt a felhasználót: "
+        f"{torlendo.felhasznalonev}?"
     ):
         print("A törlés megszakítva.")
         return
@@ -515,6 +534,7 @@ def fo_menu():
     print("16 – Új felhasználó létrehozása")
     print("17 – Felhasználók listázása")
     print("18 – Felhasználó törlése")
+    print("19 – Foglalások listázása időszak szerint")
     print("0 – Kilépés")
     print("============================")
 
@@ -623,6 +643,10 @@ def admin_menu(
                 ):
                     print(elem)
 
+            elif valasztas == "15":
+                print("Sikeres kijelentkezés.")
+                return "kijelentkezes"
+
             elif valasztas == "16":
                 felhasznalo_letrehozasa(felhasznalo_tarolo)
 
@@ -635,9 +659,10 @@ def admin_menu(
                     bejelentkezett_felhasznalo
                 )
 
-            elif valasztas == "15":
-                print("Sikeres kijelentkezés.")
-                return "kijelentkezes"
+            elif valasztas == "19":
+                foglalasok_listazasa_idoszak_szerint(
+                    foglalas_tarolo
+                )
 
             elif valasztas == "0":
                 if bekeres_igen_nem("Biztosan ki szeretnél lépni?"):
