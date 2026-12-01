@@ -414,3 +414,51 @@ def test_szallashely_modositasa_adatbazisban():
 
     finally:
         tesztadat_torlese("TESZT996")
+
+def test_foglalas_mentese_adatbazisba():
+    from datetime import date
+    from foglalasok import Foglalas, FoglalasTarolo
+    from adatbazis import adatbazis_kapcsolat
+
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None, "Nincs szálláshely az adatbázisban!"
+
+        szallashely_id = eredmeny[0]
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    foglalas = Foglalas(
+        szallashely_id,
+        "Teszt Vendég",
+        "06123456789",
+        "teszt@example.com",
+        date(2040, 6, 1),
+        date(2040, 6, 5)
+    )
+
+    tarolo = FoglalasTarolo()
+
+    assert tarolo.hozzaad(foglalas) is True
+    assert foglalas.db_id is not None
+
+    # A tesztfoglalás törlése az adatbázisból
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute(
+            "DELETE FROM foglalasok WHERE id = %s",
+            (foglalas.db_id,)
+        )
+        conn.commit()
+    finally:
+        kurzor.close()
+        conn.close()
