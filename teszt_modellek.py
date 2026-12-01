@@ -588,3 +588,60 @@ def test_foglalas_torlese_adatbazisbol():
     finally:
         kurzor.close()
         conn.close()
+
+
+def test_foglalasok_listazasa_idoszak_szerint(capsys):
+    from datetime import date
+    from foglalasok import Foglalas, FoglalasTarolo
+
+    tarolo = FoglalasTarolo()
+
+    # Három tesztfoglalás létrehozása
+    foglalas1 = Foglalas(
+        1,
+        "Kovács Péter",
+        "0611111111",
+        "peter@example.com",
+        date(2043, 6, 5),
+        date(2043, 6, 15)
+    )
+
+    foglalas2 = Foglalas(
+        2,
+        "Nagy Anna",
+        "0622222222",
+        "anna@example.com",
+        date(2043, 6, 12),
+        date(2043, 6, 18)
+    )
+
+    foglalas3 = Foglalas(
+        3,
+        "Tóth Béla",
+        "0633333333",
+        "bela@example.com",
+        date(2043, 7, 1),
+        date(2043, 7, 5)
+    )
+
+    # Hozzáadás a tesztlistához
+    tarolo.foglalasok.extend([
+        foglalas1,
+        foglalas2,
+        foglalas3
+    ])
+
+    # Listázás június 10. és június 20. között
+    tarolo.listaz(
+        date(2043, 6, 10),
+        date(2043, 6, 20)
+    )
+
+    output = capsys.readouterr().out
+
+    # Az első két foglalásnak meg kell jelennie
+    assert "Kovács Péter" in output
+    assert "Nagy Anna" in output
+
+    # A harmadik foglalás nem jelenhet meg
+    assert "Tóth Béla" not in output
