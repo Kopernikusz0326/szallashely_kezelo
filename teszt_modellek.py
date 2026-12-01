@@ -2,6 +2,8 @@ from szallashely_kezelo import main
 from modellek import Cim, Szalloda, Panzio, Camping
 from adatbazis import adatbazis_kapcsolat
 from tarolo import SzallashelyTarolo
+from datetime import date
+from foglalasok import Foglalas, FoglalasTarolo
 
 def test_foprogram(capsys):
     main()
@@ -55,3 +57,17 @@ def test_tarolo():
     tarolo.torol("HOTEL001")
 
     assert len(tarolo) == 0
+
+def test_foglalas():
+    foglalas = Foglalas(
+        1, "Kovács Péter", "06301234567",
+        "peter@email.com",
+        date(2027, 6, 1),
+        date(2027, 6, 5)
+    )
+
+    tarolo = FoglalasTarolo()
+    tarolo.hozzaad(foglalas)
+
+    assert len(tarolo.foglalasok) == 1
+    assert tarolo.foglalasok[0].vendeg_neve == "Kovács Péter"
