@@ -208,3 +208,17 @@ def test_naplozas(tmp_path):
     assert "A program leállt." in tartalom
     assert "Adatbázis-hiba: Kapcsolati hiba" in tartalom
     assert "Hibás felhasználói bemenet: Hibás azonosító" in tartalom
+
+def test_adatbazisbol_betoltes():
+    tarolo = SzallashelyTarolo()
+
+    sikeres = tarolo.betoltes_adatbazisbol()
+
+    assert sikeres == True
+    assert len(tarolo) == 3
+
+    assert tarolo.keres("HOTEL001") is not None
+    assert tarolo.keres("PANZIO01") is not None
+    assert tarolo.keres("CAMPING1") is not None
+
+    print("Sikeres adatbázis-betöltési teszt!")
