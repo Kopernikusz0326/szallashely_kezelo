@@ -50,18 +50,17 @@ class FoglalasTarolo:
                 if foglalas.kezdet < elem.vege and foglalas.vege > elem.kezdet:
                     raise ValueError("Erre az időszakra már van foglalás!")
 
-        # Mentés az adatbázisba
         sikeres = self.mentes_adatbazisba(foglalas)
 
         if not sikeres:
             return False
 
-        # Hozzáadás a Python-listához
         self.foglalasok.append(foglalas)
 
         return True
 
     def listaz(self):
+
         for foglalas in self.foglalasok:
             print(
                 foglalas.vendeg_neve,
@@ -108,6 +107,56 @@ class FoglalasTarolo:
         except psycopg2.Error as hiba:
             conn.rollback()
             print("Foglalás mentési hiba:", hiba)
+            return False
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
+
+    def betoltes_adatbazisbol(self):
+        """Foglalások betöltése a PostgreSQL-adatbázisból."""
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return False
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            kurzor.execute("""
+                SELECT id, szallashely_id, vendeg_neve,
+                       telefonszam, email, kezdet, vege
+                FROM foglalasok
+                ORDER BY id
+            """)
+
+            eredmenyek = kurzor.fetchall()
+
+            self.foglalasok = []
+
+            for sor in eredmenyek:
+
+                foglalas = Foglalas(
+                    szallashely_id=sor[1],
+                    vendeg_neve=sor[2],
+                    telefonszam=sor[3],
+                    email=sor[4],
+                    kezdet=sor[5],
+                    vege=sor[6],
+                    db_id=sor[0]
+                )
+
+                self.foglalasok.append(foglalas)
+
+            return True
+
+        except psycopg2.Error as hiba:
+            print("Foglalások betöltési hiba:", hiba)
             return False
 
         finally:
