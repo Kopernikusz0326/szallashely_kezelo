@@ -1,8 +1,21 @@
+
+import psycopg2
 from datetime import date
+from adatbazis import adatbazis_kapcsolat
 
 
 class Foglalas:
-    def __init__(self, szallashely_id, vendeg_neve, telefonszam, email, kezdet, vege):
+
+    def __init__(
+        self,
+        szallashely_id,
+        vendeg_neve,
+        telefonszam,
+        email,
+        kezdet,
+        vege,
+        db_id=None
+    ):
 
         if not vendeg_neve.strip():
             raise ValueError("A vendég neve nem lehet üres!")
@@ -22,6 +35,7 @@ class Foglalas:
         self.email = email
         self.kezdet = kezdet
         self.vege = vege
+        self.db_id = db_id
 
 
 class FoglalasTarolo:
@@ -36,8 +50,68 @@ class FoglalasTarolo:
                 if foglalas.kezdet < elem.vege and foglalas.vege > elem.kezdet:
                     raise ValueError("Erre az időszakra már van foglalás!")
 
+        # Mentés az adatbázisba
+        sikeres = self.mentes_adatbazisba(foglalas)
+
+        if not sikeres:
+            return False
+
+        # Hozzáadás a Python-listához
         self.foglalasok.append(foglalas)
+
+        return True
 
     def listaz(self):
         for foglalas in self.foglalasok:
-            print(foglalas.vendeg_neve, foglalas.kezdet, foglalas.vege)
+            print(
+                foglalas.vendeg_neve,
+                foglalas.kezdet,
+                foglalas.vege
+            )
+
+    def mentes_adatbazisba(self, foglalas):
+        """Foglalás mentése a PostgreSQL-adatbázisba."""
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return False
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            kurzor.execute("""
+                INSERT INTO foglalasok
+                (szallashely_id, vendeg_neve, telefonszam,
+                 email, kezdet, vege)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id
+            """, (
+                foglalas.szallashely_id,
+                foglalas.vendeg_neve,
+                foglalas.telefonszam,
+                foglalas.email,
+                foglalas.kezdet,
+                foglalas.vege
+            ))
+
+            db_id = kurzor.fetchone()[0]
+
+            conn.commit()
+
+            foglalas.db_id = db_id
+
+            return True
+
+        except psycopg2.Error as hiba:
+            conn.rollback()
+            print("Foglalás mentési hiba:", hiba)
+            return False
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
