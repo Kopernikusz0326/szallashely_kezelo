@@ -19,22 +19,18 @@ def tesztadat_torlese(azonosito):
     if conn is not None:
         try:
             kurzor = conn.cursor()
-
             kurzor.execute(
                 "DELETE FROM szallashelyek WHERE azonosito = %s",
                 (azonosito,)
             )
-
             conn.commit()
             kurzor.close()
-
         finally:
             conn.close()
 
 
 def test_foprogram(capsys):
     main()
-
     output = capsys.readouterr().out
 
     assert "SZÁLLÁSHELY-KEZELŐ" in output
@@ -108,14 +104,12 @@ def test_foglalas(monkeypatch):
 
     tarolo = FoglalasTarolo()
 
-    # Adatbázis-ellenőrzés helyettesítése
     monkeypatch.setattr(
         tarolo,
         "ellenoriz_utkozest_adatbazisban",
         lambda foglalas: False
     )
 
-    # Mentés helyettesítése
     def teszt_mentes(foglalas):
         foglalas.db_id = 1
         return True
@@ -153,7 +147,7 @@ def test_kedvezmenyes_ar():
     assert ajanlat.kedvezmenyes_ar(10000) == 8000
 
 
-def test_ajanlat_tarolo():
+def test_ajanlat_tarolo(monkeypatch):
     ajanlat = Ajanlat(
         1, 20,
         date(2027, 6, 1),
@@ -161,8 +155,14 @@ def test_ajanlat_tarolo():
     )
 
     tarolo = AjanlatTarolo()
-    tarolo.hozzaad(ajanlat)
 
+    monkeypatch.setattr(
+        tarolo,
+        "mentes_adatbazisba",
+        lambda ajanlat: True
+    )
+
+    assert tarolo.hozzaad(ajanlat) == True
     assert len(tarolo.ajanlatok) == 1
 
 
@@ -573,7 +573,6 @@ def test_foglalas_torlese_adatbazisbol():
     assert foglalas.db_id is not None
 
     assert tarolo.torol(foglalas.db_id) == True
-
     assert foglalas not in tarolo.foglalasok
 
     conn = adatbazis_kapcsolat()
@@ -654,7 +653,6 @@ def test_adatbazisbeli_foglalasi_utkozes():
 
         szallashely_id = eredmeny[0]
 
-        # Korábbi tesztadatok törlése
         kurzor.execute("""
             DELETE FROM foglalasok
             WHERE email IN (
@@ -690,13 +688,10 @@ def test_adatbazisbeli_foglalasi_utkozes():
     elso_tarolo = FoglalasTarolo()
 
     try:
-        # Első foglalás mentése
         assert elso_tarolo.hozzaad(elso_foglalas) == True
 
-        # Másik tároló, amely nem ismeri az első foglalást
         masodik_tarolo = FoglalasTarolo()
 
-        # Az adatbázisnak kell felismernie az ütközést
         try:
             masodik_tarolo.hozzaad(masodik_foglalas)
 
@@ -725,3 +720,174 @@ def test_adatbazisbeli_foglalasi_utkozes():
             finally:
                 kurzor.close()
                 conn.close()
+
+
+def test_ajanlat_mentese_adatbazisba():
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None, "Nincs szálláshely az adatbázisban!"
+
+        szallashely_id = eredmeny[0]
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    ajanlat = Ajanlat(
+        szallashely_id,
+        20,
+        date(2045, 6, 1),
+        date(2045, 6, 30)
+    )
+
+    tarolo = AjanlatTarolo()
+
+    try:
+        assert tarolo.hozzaad(ajanlat) == True
+        assert ajanlat.db_id is not None
+
+    finally:
+        if ajanlat.db_id is not None:
+            conn = adatbazis_kapcsolat()
+            kurzor = conn.cursor()
+
+            try:
+                kurzor.execute(
+                    "DELETE FROM ajanlatok WHERE id = %s",
+                    (ajanlat.db_id,)
+                )
+                conn.commit()
+
+            finally:
+                kurzor.close()
+                conn.close()
+
+
+def test_ajanlatok_betoltese_adatbazisbol():
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None
+
+        szallashely_id = eredmeny[0]
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    ajanlat = Ajanlat(
+        szallashely_id,
+        15,
+        date(2046, 6, 1),
+        date(2046, 6, 30)
+    )
+
+    tarolo = AjanlatTarolo()
+
+    try:
+        assert tarolo.hozzaad(ajanlat) == True
+
+        uj_tarolo = AjanlatTarolo()
+
+        assert uj_tarolo.betoltes_adatbazisbol() == True
+
+        betoltott = None
+
+        for elem in uj_tarolo.ajanlatok:
+            if elem.db_id == ajanlat.db_id:
+                betoltott = elem
+                break
+
+        assert betoltott is not None
+        assert betoltott.kedvezmeny == 15
+
+    finally:
+        if ajanlat.db_id is not None:
+            conn = adatbazis_kapcsolat()
+            kurzor = conn.cursor()
+
+            try:
+                kurzor.execute(
+                    "DELETE FROM ajanlatok WHERE id = %s",
+                    (ajanlat.db_id,)
+                )
+                conn.commit()
+
+            finally:
+                kurzor.close()
+                conn.close()
+
+
+def test_ajanlat_torlese_adatbazisbol():
+    conn = adatbazis_kapcsolat()
+    kurzor = conn.cursor()
+
+    try:
+        kurzor.execute("SELECT id FROM szallashelyek LIMIT 1")
+        eredmeny = kurzor.fetchone()
+
+        assert eredmeny is not None
+
+        szallashely_id = eredmeny[0]
+
+    finally:
+        kurzor.close()
+        conn.close()
+
+    ajanlat = Ajanlat(
+        szallashely_id,
+        25,
+        date(2047, 6, 1),
+        date(2047, 6, 30)
+    )
+
+    tarolo = AjanlatTarolo()
+
+    assert tarolo.hozzaad(ajanlat) == True
+    assert ajanlat.db_id is not None
+
+    try:
+        assert tarolo.torol(ajanlat.db_id) == True
+        assert ajanlat not in tarolo.ajanlatok
+
+        conn = adatbazis_kapcsolat()
+        kurzor = conn.cursor()
+
+        try:
+            kurzor.execute(
+                "SELECT id FROM ajanlatok WHERE id = %s",
+                (ajanlat.db_id,)
+            )
+
+            assert kurzor.fetchone() is None
+
+        finally:
+            kurzor.close()
+            conn.close()
+
+    finally:
+        # Biztonsági takarítás, ha a teszt közben hiba történik
+        if ajanlat.db_id is not None:
+            conn = adatbazis_kapcsolat()
+
+            if conn is not None:
+                try:
+                    kurzor = conn.cursor()
+                    kurzor.execute(
+                        "DELETE FROM ajanlatok WHERE id = %s",
+                        (ajanlat.db_id,)
+                    )
+                    conn.commit()
+                    kurzor.close()
+
+                finally:
+                    conn.close()
