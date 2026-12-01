@@ -1,6 +1,5 @@
 
 import psycopg2
-from datetime import date
 from adatbazis import adatbazis_kapcsolat
 
 
@@ -43,13 +42,67 @@ class FoglalasTarolo:
     def __init__(self):
         self.foglalasok = []
 
+    def ellenoriz_utkozest_adatbazisban(self, foglalas):
+        """Ellenőrzi az átfedő foglalásokat az adatbázisban."""
+
+        conn = adatbazis_kapcsolat()
+
+        if conn is None:
+            return None
+
+        kurzor = None
+
+        try:
+            kurzor = conn.cursor()
+
+            kurzor.execute("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM foglalasok
+                    WHERE szallashely_id = %s
+                    AND kezdet < %s
+                    AND vege > %s
+                )
+            """, (
+                foglalas.szallashely_id,
+                foglalas.vege,
+                foglalas.kezdet
+            ))
+
+            eredmeny = kurzor.fetchone()[0]
+
+            return eredmeny
+
+        except psycopg2.Error as hiba:
+            print("Foglalási ütközés ellenőrzési hiba:", hiba)
+            return None
+
+        finally:
+            if kurzor is not None:
+                kurzor.close()
+
+            conn.close()
+
     def hozzaad(self, foglalas):
 
+        # Ellenőrzés a memóriában
         for elem in self.foglalasok:
+
             if elem.szallashely_id == foglalas.szallashely_id:
+
                 if foglalas.kezdet < elem.vege and foglalas.vege > elem.kezdet:
                     raise ValueError("Erre az időszakra már van foglalás!")
 
+        # Ellenőrzés az adatbázisban
+        utkozes = self.ellenoriz_utkozest_adatbazisban(foglalas)
+
+        if utkozes is None:
+            return False
+
+        if utkozes:
+            raise ValueError("Erre az időszakra már van foglalás!")
+
+        # Mentés az adatbázisba
         sikeres = self.mentes_adatbazisba(foglalas)
 
         if not sikeres:
@@ -65,12 +118,14 @@ class FoglalasTarolo:
             raise ValueError("Mindkét dátumot meg kell adni!")
 
         if kezdet is not None:
+
             if kezdet >= vege:
                 raise ValueError("A kezdő dátumnak korábbinak kell lennie!")
 
         for foglalas in self.foglalasok:
 
             if kezdet is not None:
+
                 if foglalas.kezdet >= vege or foglalas.vege <= kezdet:
                     continue
 
@@ -183,6 +238,7 @@ class FoglalasTarolo:
         foglalas = None
 
         for elem in self.foglalasok:
+
             if elem.db_id == db_id:
                 foglalas = elem
                 break
