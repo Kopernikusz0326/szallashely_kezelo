@@ -7,6 +7,7 @@ from foglalasok import Foglalas, FoglalasTarolo
 from ajanlatok import Ajanlat, AjanlatTarolo
 from felhasznalok import Felhasznalo, FelhasznaloTarolo
 from szolgaltatasok import SzallashelySzolgaltatasok
+from naplozas import Naplozas
 
 def test_foprogram(capsys):
     main()
@@ -188,3 +189,22 @@ def test_rendezes():
     eredmeny = szolgaltatas.rendezes("azonosito")
 
     assert eredmeny == [szalloda, panzio]
+
+def test_naplozas(tmp_path):
+    fajl = tmp_path / "teszt_naplo.txt"
+
+    naplo = Naplozas(str(fajl))
+
+    naplo.naplo_iras("Tesztüzenet")
+    naplo.program_indul()
+    naplo.program_leall()
+    naplo.adatbazis_hiba("Kapcsolati hiba")
+    naplo.hibas_bemenet("Hibás azonosító")
+
+    tartalom = fajl.read_text(encoding="utf-8")
+
+    assert "Tesztüzenet" in tartalom
+    assert "A program elindult." in tartalom
+    assert "A program leállt." in tartalom
+    assert "Adatbázis-hiba: Kapcsolati hiba" in tartalom
+    assert "Hibás felhasználói bemenet: Hibás azonosító" in tartalom
